@@ -23,6 +23,19 @@ target_link_libraries(your_target PRIVATE kcore::kcore)
 #include <kcore/io/FileSystem.hh>
 ```
 
+## Binary files
+
+`FileSystem::writeFile` accepts `std::span<const Byte>` as well as text.
+Binary writes create or truncate the file, preserve every byte, and return
+write or close failures through `Result<void>`. Parent directories must exist.
+
+```cpp
+kc::FileSystem fs;
+const std::vector<kc::Byte> bytes{0, 1, 127, 255};
+auto written = fs.writeFile("image.bin", bytes);
+auto read = fs.readBinary("image.bin");
+```
+
 ## Result pipelines
 
 `<kcore/Pipeline.hh>` provides an eager, synchronous chain over `kc::Result`.

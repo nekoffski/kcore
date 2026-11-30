@@ -109,6 +109,50 @@ TEST_F(FileSystemTest, ReadsBinaryIncludingNullAndHighBytes) {
     EXPECT_TRUE(fs.readBinary(file)->empty());
 }
 
+TEST_F(FileSystemTest, WritesBinarySpansIncludingNullAndHighBytes) {
+    const auto file = path("binary");
+    const std::array<Byte, 8> data{42, 0, 1, 10, 13, 127, 255, 42};
+    ASSERT_TRUE(fs.writeFile(file, std::span{data}.subspan(1, 6)));
+    auto bytes = fs.readBinary(file);
+    ASSERT_TRUE(bytes);
+    EXPECT_THAT(*bytes, ElementsAre(0, 1, 10, 13, 127, 255));
+}
+
+TEST_F(FileSystemTest, BinaryWritesReplaceAndTruncateExistingFiles) {
+    const auto file = path("binary");
+    const std::vector<Byte> original{0, 1, 127, 255};
+    ASSERT_TRUE(fs.writeFile(file, original));
+    const std::array<Byte, 1> replacement{42};
+    ASSERT_TRUE(fs.writeFile(file, replacement));
+    auto bytes = fs.readBinary(file);
+    ASSERT_TRUE(bytes);
+    EXPECT_THAT(*bytes, ElementsAre(42));
+
+    ASSERT_TRUE(fs.writeFile(file, std::span<const Byte>{}));
+    bytes = fs.readBinary(file);
+    ASSERT_TRUE(bytes);
+    EXPECT_TRUE(bytes->empty());
+
+    const auto empty = path("empty");
+    ASSERT_TRUE(fs.writeFile(empty, std::span<const Byte>{}));
+    bytes = fs.readBinary(empty);
+    ASSERT_TRUE(bytes);
+    EXPECT_TRUE(bytes->empty());
+}
+
+TEST_F(FileSystemTest, BinaryWritesReportInvalidDestinations) {
+    const std::array<Byte, 1> data{42};
+    for (const auto& target : {path("missing/file"), root}) {
+        SCOPED_TRACE(target.str());
+        auto result = fs.writeFile(target, data);
+        ASSERT_FALSE(result);
+        EXPECT_EQ(result.error().code(), ErrorCode::fileSystemError);
+        EXPECT_THAT(result.error().message(), HasSubstr(target.str()));
+    }
+    EXPECT_FALSE(fs.exists(path("missing/file")));
+    EXPECT_TRUE(fs.isDirectory(root));
+}
+
 TEST_F(FileSystemTest, MissingFilesAndParentsReturnErrors) {
     const auto missing = path("missing/file");
     EXPECT_FALSE(fs.readFile(missing));

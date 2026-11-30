@@ -118,6 +118,9 @@ class FileSystem : public NonCopyable, public NonMovable {
 
     virtual Result<void> appendFile(const Path& path, const Str& content) const;
     virtual Result<void> writeFile(const Path& path, const Str& content) const;
+    virtual Result<void> writeFile(
+        const Path& path, std::span<const Byte> data
+    ) const;
     virtual Result<void> writeFileAtomic(
         const Path& path, const Str& content
     ) const;

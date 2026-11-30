@@ -428,6 +428,22 @@ Result<void> FileSystem::writeFile(const Path& path, const Str& content) const {
     return {};
 }
 
+Result<void> FileSystem::writeFile(
+    const Path& path, std::span<const Byte> data
+) const {
+    const auto descriptor = ::open(
+        path.str().c_str(), O_WRONLY | O_CREAT | O_TRUNC | O_CLOEXEC, 0666
+    );
+    if (descriptor < 0) {
+        return Error::unexpected(fileError("Could not open for writing", path));
+    }
+    NativeFile file{descriptor, path};
+    if (auto result = file.write(data); not result) {
+        return result;
+    }
+    return file.close();
+}
+
 Result<void> FileSystem::writeFileAtomic(
     const Path& path, const Str& content
 ) const {
