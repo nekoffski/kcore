@@ -474,6 +474,49 @@ TEST_F(FileSystemTest, RenamesFilesAndDirectoriesAndReportsFailure) {
     EXPECT_EQ(failed.error().code(), ErrorCode::fileSystemError);
 }
 
+TEST_F(FileSystemTest, RenamesExclusivelyAndPreservesOccupiedTargets) {
+    ASSERT_TRUE(fs.writeFile(path("source"), "source"));
+    ASSERT_TRUE(fs.writeFile(path("occupied"), "target"));
+    ASSERT_TRUE(fs.createSymlink("missing", path("link")));
+    ASSERT_TRUE(fs.createDirectory(path("directory")));
+
+    for (const auto* target : {"occupied", "link", "directory"}) {
+        const auto failed = fs.renameNoReplace(path("source"), path(target));
+        ASSERT_FALSE(failed);
+        EXPECT_EQ(failed.error().code(), ErrorCode::fileSystemError);
+        EXPECT_EQ(*fs.readFile(path("source")), "source");
+    }
+    EXPECT_EQ(*fs.readFile(path("occupied")), "target");
+    EXPECT_EQ(fs.info(path("link"))->type, FileInfo::Type::symlink);
+    EXPECT_TRUE(fs.isDirectory(path("directory")));
+
+    ASSERT_TRUE(fs.renameNoReplace(path("source"), path("moved")));
+    EXPECT_FALSE(fs.exists(path("source")));
+    EXPECT_EQ(*fs.readFile(path("moved")), "source");
+    EXPECT_FALSE(fs.renameNoReplace(path("missing"), path("moved")));
+    EXPECT_EQ(*fs.readFile(path("moved")), "source");
+
+    ASSERT_TRUE(fs.createDirectory(path("other")));
+    EXPECT_FALSE(fs.renameNoReplace(path("directory"), path("other")));
+    EXPECT_TRUE(fs.isDirectory(path("directory")));
+    EXPECT_TRUE(fs.isDirectory(path("other")));
+    ASSERT_TRUE(fs.renameNoReplace(path("directory"), path("new-directory")));
+    EXPECT_FALSE(fs.exists(path("directory")));
+    EXPECT_TRUE(fs.isDirectory(path("new-directory")));
+}
+
+TEST_F(FileSystemTest, CreatesOnlyNewSingleDirectories) {
+    ASSERT_TRUE(fs.createDirectoryNew(path("folder")));
+    EXPECT_TRUE(fs.isDirectory(path("folder")));
+    EXPECT_FALSE(fs.createDirectoryNew(path("folder")));
+    EXPECT_FALSE(fs.createDirectoryNew(path("missing/child")));
+    EXPECT_FALSE(fs.exists(path("missing")));
+    ASSERT_TRUE(fs.createSymlink("missing", path("link")));
+    EXPECT_FALSE(fs.createDirectoryNew(path("link")));
+    EXPECT_EQ(fs.info(path("link"))->type, FileInfo::Type::symlink);
+    ASSERT_TRUE(fs.createDirectoryNew(path("folder/child")));
+}
+
 TEST_F(FileSystemTest, CreatesSymlinksWithOriginalTargetText) {
     ASSERT_TRUE(fs.createSymlink("missing", path("link")));
     const auto link = fs.info(path("link"));

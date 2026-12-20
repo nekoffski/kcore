@@ -1,5 +1,9 @@
 #include <fcntl.h>
 #include <sys/stat.h>
+#if defined(__linux__)
+#include <linux/fs.h>
+#include <sys/syscall.h>
+#endif
 #include <unistd.h>
 
 #include <array>
@@ -202,6 +206,32 @@ Result<void> FileSystem::rename(const Path& from, const Path& to) const {
     return {};
 }
 
+Result<void> FileSystem::renameNoReplace(
+    const Path& from, const Path& to
+) const {
+#if defined(__APPLE__)
+    const auto result =
+        ::renamex_np(from.str().c_str(), to.str().c_str(), RENAME_EXCL);
+#elif defined(__linux__) && defined(SYS_renameat2)
+    const auto result = ::syscall(
+        SYS_renameat2, AT_FDCWD, from.str().c_str(), AT_FDCWD, to.str().c_str(),
+        RENAME_NOREPLACE
+    );
+#else
+    errno = ENOSYS;
+    const auto result = -1;
+#endif
+    if (result != 0) {
+        const auto error = errno;
+        return Error::unexpected(
+            ErrorCode::fileSystemError,
+            "Could not exclusively rename '{}' to '{}': {}", from.str(),
+            to.str(), std::strerror(error)
+        );
+    }
+    return {};
+}
+
 Result<void> FileSystem::copyRecursive(const Path& from, const Path& to) const {
     if (not exists(from)) {
         return Error::unexpected(
@@ -385,6 +415,15 @@ Result<void> FileSystem::createDirectory(const Path& path) const {
         return Error::unexpected(
             ErrorCode::fileSystemError, "Failed to create directory '{}'",
             path.str()
+        );
+    }
+    return {};
+}
+
+Result<void> FileSystem::createDirectoryNew(const Path& path) const {
+    if (::mkdir(path.str().c_str(), 0777) != 0) {
+        return Error::unexpected(
+            fileError("Could not create new directory", path)
         );
     }
     return {};

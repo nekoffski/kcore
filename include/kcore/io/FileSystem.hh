@@ -83,6 +83,10 @@ class FileSystem : public NonCopyable, public NonMovable {
         const Str& target, const Path& path
     ) const;
     virtual Result<void> rename(const Path& from, const Path& to) const;
+    // Fails if the destination entry already exists.
+    virtual Result<void> renameNoReplace(
+        const Path& from, const Path& to
+    ) const;
 
     virtual Result<void> copyRecursive(const Path& from, const Path& to) const;
     virtual Result<void> copyFile(const Path& from, const Path& to) const;
@@ -115,6 +119,8 @@ class FileSystem : public NonCopyable, public NonMovable {
     virtual Result<void> removeAll(const Path& path) const;
     virtual Result<void> touch(const Path& path) const;
     virtual Result<void> createDirectory(const Path& path) const;
+    // Creates a single directory, failing if the entry already exists.
+    virtual Result<void> createDirectoryNew(const Path& path) const;
 
     virtual Result<void> appendFile(const Path& path, const Str& content) const;
     virtual Result<void> writeFile(const Path& path, const Str& content) const;
